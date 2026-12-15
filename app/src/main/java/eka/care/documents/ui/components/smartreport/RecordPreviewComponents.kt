@@ -1,5 +1,6 @@
 package eka.care.documents.ui.components.smartreport
 
+import android.content.Context
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,12 +17,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -43,6 +47,7 @@ import com.rizzi.bouquet.ResourceType
 import com.rizzi.bouquet.VerticalPDFReader
 import com.rizzi.bouquet.rememberVerticalPdfReaderState
 import eka.care.documents.ui.state.DocumentPreviewState
+import eka.care.records.client.model.RecordModel
 import eka.care.records.client.utils.Document
 import java.io.File
 
@@ -107,6 +112,12 @@ fun RecordSuccessState(
     onUriSelected: (Uri) -> Unit
 ) {
     val context = LocalContext.current
+    val recordFiles = record?.data?.files?.filter { !it.filePath.isNullOrBlank() } ?: emptyList()
+    if (recordFiles.any { it.kind() == RecordFileKind.MARKDOWN }) {
+        RecordPagesPreview(files = recordFiles, onUriSelected = onUriSelected)
+        return
+    }
+
     val filePaths = record?.data?.files?.mapNotNull { it.filePath?.toUri() } ?: emptyList()
     val file = File(filePaths.firstOrNull()?.path ?: "")
     when (file.extension) {
@@ -120,20 +131,7 @@ fun RecordSuccessState(
 
                 onUriSelected(uri)
 
-                BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                    if (constraints.maxWidth > 0) {
-                        val pdfVerticalReaderState = rememberVerticalPdfReaderState(
-                            resource = ResourceType.Local(uri),
-                            isZoomEnable = true
-                        )
-                        VerticalPDFReader(
-                            state = pdfVerticalReaderState,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(color = Color.Gray)
-                        )
-                    }
-                }
+                PdfPreview(uri = uri)
             }
         }
 
@@ -141,6 +139,132 @@ fun RecordSuccessState(
             RecordImagePreview(filePaths = filePaths, onSelectUri = onUriSelected)
         }
     }
+}
+
+@Composable
+private fun PdfPreview(uri: Uri) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        if (constraints.maxWidth > 0) {
+            val pdfVerticalReaderState = rememberVerticalPdfReaderState(
+                resource = ResourceType.Local(uri),
+                isZoomEnable = true
+            )
+            VerticalPDFReader(
+                state = pdfVerticalReaderState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(color = Color.Gray)
+            )
+        }
+    }
+}
+
+/**
+ * Shows a record whose files are of different kinds (Markdown next to PDF or image pages).
+ * The selected page fills the screen, and a row of page chips switches between pages.
+ */
+@Composable
+private fun RecordPagesPreview(
+    files: List<RecordModel.RecordFile>,
+    onUriSelected: (Uri) -> Unit
+) {
+    val context = LocalContext.current
+    var selectedIndex by remember(files) { mutableIntStateOf(0) }
+    val selected = files.getOrNull(selectedIndex) ?: return
+    val selectedPath = selected.localPath()
+    val selectedKind = selected.kind()
+
+    LaunchedEffect(selectedPath) {
+        onUriSelected(selected.shareableUri(context))
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) {
+            key(selectedPath) {
+                when (selectedKind) {
+                    RecordFileKind.MARKDOWN -> MarkdownDocumentView(filePath = selectedPath)
+                    RecordFileKind.PDF -> PdfPreview(uri = selected.shareableUri(context))
+                    RecordFileKind.IMAGE -> ImagePreview(
+                        uri = selectedPath.toUri(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(24.dp)
+                    )
+                }
+            }
+        }
+
+        if (files.size > 1) {
+            LazyRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp, bottom = 48.dp, start = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp)
+            ) {
+                itemsIndexed(files) { index, file ->
+                    RecordPageChip(
+                        file = file,
+                        isSelected = index == selectedIndex,
+                        onClick = { selectedIndex = index }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecordPageChip(
+    file: RecordModel.RecordFile,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    val borderColor =
+        if (isSelected) EkaTheme.colors.primary else EkaTheme.colors.outlineVariant
+    val chipModifier = Modifier
+        .size(48.dp)
+        .border(width = if (isSelected) 2.dp else 1.dp, color = borderColor)
+        .clickable(onClick = onClick)
+    when (file.kind()) {
+        RecordFileKind.IMAGE -> ImagePreview(
+            uri = file.localPath().toUri(),
+            decodeSizePx = 256,
+            modifier = chipModifier
+        )
+
+        RecordFileKind.PDF, RecordFileKind.MARKDOWN -> Box(
+            modifier = chipModifier.background(EkaTheme.colors.surfaceContainerLow),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = if (file.kind() == RecordFileKind.PDF) "PDF" else "MD",
+                style = EkaTheme.typography.labelSmall,
+                color = EkaTheme.colors.onSurfaceVariant
+            )
+        }
+    }
+}
+
+private fun RecordModel.RecordFile.localPath(): String {
+    val path = filePath.orEmpty()
+    return path.toUri().path ?: path
+}
+
+/** A content Uri for PDF and Markdown files (for the PDF reader, download and open-with); a plain path Uri for images. */
+private fun RecordModel.RecordFile.shareableUri(context: Context): Uri {
+    val path = localPath()
+    if (kind() == RecordFileKind.IMAGE) return path.toUri()
+    return runCatching {
+        FileProvider.getUriForFile(context, Document.getConfiguration().provider, File(path))
+    }.getOrElse { path.toUri() }
 }
 
 @Composable

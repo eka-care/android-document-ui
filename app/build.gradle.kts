@@ -62,6 +62,7 @@ dependencies {
     implementation(libs.google.gson)
     implementation(libs.mlkit.scanner)
     implementation(libs.bouquet)
+    implementation(libs.compose.markdown)
     implementation(libs.accompanist.permissions)
     implementation(libs.androidx.work.runtime.ktx)
     coreLibraryDesugaring(libs.desugar)
