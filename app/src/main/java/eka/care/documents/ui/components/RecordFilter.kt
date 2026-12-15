@@ -146,7 +146,7 @@ fun RecordFilter(
                 )
             }
             items(recordsCountByType.data) { recordsInfo ->
-                val name = documentTypes.firstOrNull { it.id == recordsInfo.documentType }?.name ?: "Unknown"
+                val name = documentTypes.firstOrNull { it.id == recordsInfo.documentType }?.name ?: "Other"
                 RecordFilterChip(
                     text = "$name (${recordsInfo.count})",
                     isSelected = documentType == recordsInfo.documentType,

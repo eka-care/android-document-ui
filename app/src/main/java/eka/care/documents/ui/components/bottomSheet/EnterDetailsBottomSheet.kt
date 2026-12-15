@@ -63,6 +63,10 @@ fun EnterDetailsBottomSheet(
 ) {
     val context = LocalContext.current
     var selectedChip by remember { mutableStateOf(viewModel.cardClickData.value?.documentType) }
+    // Same rule as iOS (EkaMedicalRecordsUI): Eka Prescription can't be picked when uploading or editing.
+    val selectableDocumentTypes = remember(paramsModel.documentTypes) {
+        paramsModel.documentTypes.filter { it.id !in EXCLUDED_UPLOAD_DOCUMENT_TYPE_IDS }
+    }
     var loadingState by remember { mutableStateOf(false) }
     val selectedDate = remember { mutableStateOf("") }
     val state by viewModel.upsertRecordsState.collectAsState()
@@ -184,7 +188,7 @@ fun EnterDetailsBottomSheet(
                 )
                 Spacer(modifier = Modifier.width(12.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(paramsModel.documentTypes) { recordInfo ->
+                    items(selectableDocumentTypes) { recordInfo ->
                         InputChip(
                             selected = selectedChip == recordInfo.id,
                             onClick = { selectedChip = recordInfo.id },
@@ -245,3 +249,5 @@ fun EnterDetailsBottomSheet(
         }
     }
 }
+
+private val EXCLUDED_UPLOAD_DOCUMENT_TYPE_IDS = setOf("EKAPRESCRIPTION")

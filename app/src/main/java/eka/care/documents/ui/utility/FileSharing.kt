@@ -61,6 +61,8 @@ class FileSharing {
                         )
                     } -> "image/jpeg"
 
+                    filePaths.all { it.endsWith(".md", true) } -> "text/plain"
+
                     else -> "*/*"
                 }
 
@@ -111,8 +113,9 @@ class FileSharing {
 
         fun downloadFileFromUri(context: Context, uri: Uri, fileName: String) {
             try {
-                val mimeType = MimeTypeMap.getSingleton()
-                    .getMimeTypeFromExtension(fileName.substringAfterLast('.', ""))
+                val extension = fileName.substringAfterLast('.', "")
+                val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+                    ?: if (extension.equals("md", true)) "text/markdown" else null
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     val contentValues = ContentValues().apply {
                         put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
