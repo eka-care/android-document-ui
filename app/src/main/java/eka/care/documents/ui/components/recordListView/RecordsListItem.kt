@@ -47,7 +47,7 @@ fun RecordsListItem(
         headlineContent = {
             Text(
                 text = documentTypes.firstOrNull { it.id == record.documentType }?.name
-                    ?: "Unknown",
+                    ?: "Other",
                 style = EkaTheme.typography.bodyLarge,
                 color = EkaTheme.colors.onSurface
             )

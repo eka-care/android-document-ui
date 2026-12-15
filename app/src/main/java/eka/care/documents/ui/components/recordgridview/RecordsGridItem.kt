@@ -100,7 +100,7 @@ fun RecordsGridItem(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             text = documentTypes.firstOrNull { it.id == record.documentType }?.name
-                                ?: "Unknown",
+                                ?: "Other",
                             style = EkaTheme.typography.titleSmall,
                             color = EkaTheme.colors.onSurface
                         )
